@@ -44,12 +44,13 @@ public class AuthService {
     public AuthUserResponse register(RegisterRequest request) {
         // Check if email already exists
         if (userRepository.existsByEmail(request.getEmail())) {
-            throw new EmailAlreadyExistsException("Email already exists: " + request.getEmail());
+            throw new EmailAlreadyExistsException("Email already exists");
         }
 
         // Find ROLE_USER
         Role userRole = roleRepository.findByName(RoleName.ROLE_USER)
-                .orElseThrow(() -> new RuntimeException("System error: Default role ROLE_USER not found. Please contact administrator."));
+                .orElseThrow(() -> new RuntimeException(
+                        "System error: Default role ROLE_USER not found. Please contact administrator."));
 
         // Create user
         User user = User.builder()
@@ -105,8 +106,10 @@ public class AuthService {
     @Transactional(readOnly = true)
     public AuthUserResponse getCurrentUser() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        CustomUserDetails userDetails = (CustomUserDetails) authentication.getPrincipal();
 
+        if (authentication == null || !(authentication.getPrincipal() instanceof CustomUserDetails userDetails)) {
+            throw new InvalidCredentialsException("Unauthenticated");
+        }
         User user = userRepository.findByEmail(userDetails.getEmail())
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
