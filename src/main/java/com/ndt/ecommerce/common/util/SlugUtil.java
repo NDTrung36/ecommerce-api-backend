@@ -17,12 +17,12 @@ public final class SlugUtil {
         if (input == null || input.trim().isEmpty()) {
             return "";
         }
+
         String noWhiteSpace = WHITESPACE.matcher(input.trim()).replaceAll("-");
         String normalized = Normalizer.normalize(noWhiteSpace, Normalizer.Form.NFD);
-        // Replace Vietnamese specific characters that Normalizer might miss
-        normalized = normalized.replaceAll("đ", "d").replaceAll("Đ", "d");
+        normalized = normalized.replace('\u0111', 'd').replace('\u0110', 'd');
         String slug = NONLATIN.matcher(normalized).replaceAll("");
-        slug = slug.replaceAll("-{2,}", "-"); // Replace multiple dashes with single dash
+        slug = slug.replaceAll("-{2,}", "-");
         slug = EDGESDASHES.matcher(slug).replaceAll("");
         return slug.toLowerCase(Locale.ENGLISH);
     }

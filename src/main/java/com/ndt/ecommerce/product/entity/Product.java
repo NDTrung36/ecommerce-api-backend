@@ -29,7 +29,7 @@ import java.time.LocalDateTime;
 @Builder
 public class Product extends BaseEntity {
 
-    @Column(nullable = false)
+    @Column(nullable = false, length = 150)
     private String name;
 
     @Column(nullable = false, unique = true)
@@ -38,7 +38,7 @@ public class Product extends BaseEntity {
     @Column(columnDefinition = "TEXT")
     private String description;
 
-    @Column(nullable = false, unique = true)
+    @Column(nullable = false, unique = true, length = 100)
     private String sku;
 
     @Column(nullable = false, precision = 19, scale = 2)
@@ -50,6 +50,7 @@ public class Product extends BaseEntity {
     @Column(nullable = false)
     private Integer stockQuantity;
 
+    @Column(length = 500)
     private String thumbnailUrl;
 
     @Enumerated(EnumType.STRING)
