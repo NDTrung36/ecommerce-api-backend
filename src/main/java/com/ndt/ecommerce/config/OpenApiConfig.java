@@ -1,7 +1,9 @@
 package com.ndt.ecommerce.config;
 
+import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.security.SecurityScheme;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -14,6 +16,15 @@ public class OpenApiConfig {
                 .info(new Info()
                         .title("E-commerce Backend API")
                         .version("v1.0.0")
-                        .description("Backend API for E-commerce project using Spring Boot 3, Spring Security, JWT, JPA and MySQL."));
+                        .description("Backend API for E-commerce project using Spring Boot 3, Spring Security, JWT, JPA and MySQL."))
+                .components(new Components()
+                        .addSecuritySchemes("bearerAuth",
+                                new SecurityScheme()
+                                        .type(SecurityScheme.Type.HTTP)
+                                        .scheme("bearer")
+                                        .bearerFormat("JWT")
+                                        .description("Enter JWT token (without 'Bearer ' prefix)")
+                        )
+                );
     }
 }
