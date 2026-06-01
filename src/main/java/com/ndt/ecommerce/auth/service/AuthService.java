@@ -13,14 +13,14 @@ import com.ndt.ecommerce.role.entity.Role;
 import com.ndt.ecommerce.role.enums.RoleName;
 import com.ndt.ecommerce.role.repository.RoleRepository;
 import com.ndt.ecommerce.security.CustomUserDetails;
+import com.ndt.ecommerce.security.SecurityUtils;
 import com.ndt.ecommerce.security.jwt.JwtTokenProvider;
 import com.ndt.ecommerce.user.entity.User;
 import com.ndt.ecommerce.user.enums.UserStatus;
 import com.ndt.ecommerce.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
+
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -105,12 +105,9 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public AuthUserResponse getCurrentUser() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String email = SecurityUtils.getCurrentUsername();
 
-        if (authentication == null || !(authentication.getPrincipal() instanceof CustomUserDetails userDetails)) {
-            throw new InvalidCredentialsException("Unauthenticated");
-        }
-        User user = userRepository.findByEmail(userDetails.getEmail())
+        User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
         return mapToAuthUserResponse(user);
