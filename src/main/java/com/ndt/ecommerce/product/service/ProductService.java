@@ -15,31 +15,62 @@ import com.ndt.ecommerce.product.dto.response.ProductResponse;
 import com.ndt.ecommerce.product.entity.Product;
 import com.ndt.ecommerce.product.enums.ProductStatus;
 import com.ndt.ecommerce.product.repository.ProductRepository;
+import com.ndt.ecommerce.product.specification.ProductSpecification;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class ProductService {
 
+    private static final int DEFAULT_PAGE = 0;
+    private static final int DEFAULT_SIZE = 10;
+    private static final int MAX_SIZE = 100;
+    private static final String DEFAULT_SORT_BY = "createdAt";
+    private static final String DEFAULT_SORT_DIRECTION = "desc";
+    private static final Set<String> ALLOWED_SORT_FIELDS = Set.of(
+            "name",
+            "price",
+            "createdAt",
+            "updatedAt",
+            "stockQuantity"
+    );
+
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
 
     @Transactional(readOnly = true)
-    public PageResponse<ProductResponse> getPublicProducts(int page, int size, String sortBy, String sortDirection) {
-        Pageable pageable = createPageable(page, size, sortBy, sortDirection);
+    public PageResponse<ProductResponse> getPublicProducts(String keyword,
+                                                           Long categoryId,
+                                                           BigDecimal minPrice,
+                                                           BigDecimal maxPrice,
+                                                           int page,
+                                                           int size,
+                                                           String sortBy,
+                                                           String sortDirection) {
+        validatePriceRange(minPrice, maxPrice);
+        Pageable pageable = buildPageable(page, size, sortBy, sortDirection);
 
-        Page<Product> productPage = productRepository.findByStatus(ProductStatus.ACTIVE, pageable);
+        Specification<Product> specification = Specification
+                .where(ProductSpecification.hasStatus(ProductStatus.ACTIVE))
+                .and(ProductSpecification.containsKeyword(keyword))
+                .and(ProductSpecification.hasCategory(categoryId))
+                .and(ProductSpecification.priceGreaterThanOrEqual(minPrice))
+                .and(ProductSpecification.priceLessThanOrEqual(maxPrice));
+
+        Page<Product> productPage = productRepository.findAll(specification, pageable);
         Page<ProductResponse> responsePage = productPage.map(this::mapToProductResponse);
 
         return PageResponse.of(responsePage);
@@ -58,12 +89,26 @@ public class ProductService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<ProductResponse> getAdminProducts(ProductStatus status, int page, int size, String sortBy, String sortDirection) {
-        Pageable pageable = createPageable(page, size, sortBy, sortDirection);
+    public PageResponse<ProductResponse> getAdminProducts(String keyword,
+                                                          Long categoryId,
+                                                          ProductStatus status,
+                                                          BigDecimal minPrice,
+                                                          BigDecimal maxPrice,
+                                                          int page,
+                                                          int size,
+                                                          String sortBy,
+                                                          String sortDirection) {
+        validatePriceRange(minPrice, maxPrice);
+        Pageable pageable = buildPageable(page, size, sortBy, sortDirection);
 
-        Page<Product> productPage = status == null
-                ? productRepository.findAll(pageable)
-                : productRepository.findByStatus(status, pageable);
+        Specification<Product> specification = Specification
+                .where(ProductSpecification.hasStatus(status))
+                .and(ProductSpecification.containsKeyword(keyword))
+                .and(ProductSpecification.hasCategory(categoryId))
+                .and(ProductSpecification.priceGreaterThanOrEqual(minPrice))
+                .and(ProductSpecification.priceLessThanOrEqual(maxPrice));
+
+        Page<Product> productPage = productRepository.findAll(specification, pageable);
         Page<ProductResponse> responsePage = productPage.map(this::mapToProductResponse);
 
         return PageResponse.of(responsePage);
@@ -185,11 +230,48 @@ public class ProductService {
         log.info("Product soft deleted with id: {}", product.getId());
     }
 
-    private Pageable createPageable(int page, int size, String sortBy, String sortDirection) {
-        Sort sort = sortDirection.equalsIgnoreCase(Sort.Direction.ASC.name())
-                ? Sort.by(sortBy).ascending()
-                : Sort.by(sortBy).descending();
-        return PageRequest.of(page, size, sort);
+    private Pageable buildPageable(int page, int size, String sortBy, String sortDirection) {
+        int sanitizedPage = Math.max(page, DEFAULT_PAGE);
+        int sanitizedSize = sanitizeSize(size);
+        String sanitizedSortBy = sanitizeSortBy(sortBy);
+        String sanitizedSortDirection = sanitizeSortDirection(sortDirection);
+
+        Sort sort = sanitizedSortDirection.equalsIgnoreCase(Sort.Direction.ASC.name())
+                ? Sort.by(sanitizedSortBy).ascending()
+                : Sort.by(sanitizedSortBy).descending();
+        return PageRequest.of(sanitizedPage, sanitizedSize, sort);
+    }
+
+    private int sanitizeSize(int size) {
+        if (size <= 0) {
+            return DEFAULT_SIZE;
+        }
+        return Math.min(size, MAX_SIZE);
+    }
+
+    private String sanitizeSortBy(String sortBy) {
+        return sortBy != null && ALLOWED_SORT_FIELDS.contains(sortBy) ? sortBy : DEFAULT_SORT_BY;
+    }
+
+    private String sanitizeSortDirection(String sortDirection) {
+        return Sort.Direction.ASC.name().equalsIgnoreCase(sortDirection)
+                || Sort.Direction.DESC.name().equalsIgnoreCase(sortDirection)
+                ? sortDirection
+                : DEFAULT_SORT_DIRECTION;
+    }
+
+    private void validatePriceRange(BigDecimal minPrice, BigDecimal maxPrice) {
+        if (minPrice != null && minPrice.compareTo(BigDecimal.ZERO) < 0) {
+            throw new BadRequestException("minPrice must be greater than or equal to 0");
+        }
+
+        if (maxPrice != null && maxPrice.compareTo(BigDecimal.ZERO) < 0) {
+            throw new BadRequestException("maxPrice must be greater than or equal to 0");
+        }
+
+        if (minPrice != null && maxPrice != null && minPrice.compareTo(maxPrice) > 0) {
+            throw new BadRequestException("Invalid price range");
+        }
     }
 
     private Product getProductById(Long id) {

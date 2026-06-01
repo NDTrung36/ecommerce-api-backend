@@ -9,6 +9,7 @@ import com.ndt.ecommerce.product.dto.response.ProductResponse;
 import com.ndt.ecommerce.product.enums.ProductStatus;
 import com.ndt.ecommerce.product.service.ProductService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -26,6 +27,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.math.BigDecimal;
+
 @RestController
 @RequestMapping("/api/v1/admin/products")
 @RequiredArgsConstructor
@@ -36,15 +39,41 @@ public class AdminProductController {
     private final ProductService productService;
 
     @GetMapping
-    @Operation(summary = "Get admin products")
+    @Operation(
+            summary = "Get admin products",
+            description = "Search and filter all products by keyword, category, status, price range, pagination, and sorting."
+    )
     public ApiResponse<PageResponse<ProductResponse>> getProducts(
+            @Parameter(description = "Search by product name or SKU")
+            @RequestParam(required = false) String keyword,
+            @Parameter(description = "Filter by category id")
+            @RequestParam(required = false) Long categoryId,
+            @Parameter(description = "Filter by product status")
             @RequestParam(required = false) ProductStatus status,
+            @Parameter(description = "Minimum price")
+            @RequestParam(required = false) BigDecimal minPrice,
+            @Parameter(description = "Maximum price")
+            @RequestParam(required = false) BigDecimal maxPrice,
+            @Parameter(description = "Page index, defaults to 0 when negative")
             @RequestParam(defaultValue = "0") int page,
+            @Parameter(description = "Page size, clamped to 1..100 with default 10")
             @RequestParam(defaultValue = "10") int size,
+            @Parameter(description = "Sort field: name, price, createdAt, updatedAt, stockQuantity")
             @RequestParam(defaultValue = "createdAt") String sortBy,
+            @Parameter(description = "Sort direction: asc or desc")
             @RequestParam(defaultValue = "desc") String sortDirection) {
 
-        PageResponse<ProductResponse> response = productService.getAdminProducts(status, page, size, sortBy, sortDirection);
+        PageResponse<ProductResponse> response = productService.getAdminProducts(
+                keyword,
+                categoryId,
+                status,
+                minPrice,
+                maxPrice,
+                page,
+                size,
+                sortBy,
+                sortDirection
+        );
         return ApiResponse.success("Get admin products successfully", response);
     }
 
