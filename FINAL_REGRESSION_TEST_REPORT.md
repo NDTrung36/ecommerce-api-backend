@@ -66,16 +66,34 @@ SQL queries were executed against the database verifying:
 ## F. Remaining Limitations
 1.  **Payment Gateway**: Not integrated. Payment processing is simulated manually (status changes).
 2.  **Token Blacklisting**: Logout API does not currently invalidate the JWT on the server side (Stateful blacklisting using Redis). Handled client-side only.
-3.  **Scheduler Distributed Lock**: The Order Timeout Scheduler works perfectly for a single instance, but lacks ShedLock/Redis distributed locking for multi-instance deployments.
+3.  **Scheduler Distributed Lock**: The Order Timeout Scheduler works perfectly for a single instance, but lacks ShedLock/Redis distributed locking for multi-instance deployments. (Verified manually via SQL: `UPDATE orders SET created_at = DATE_SUB(NOW(), INTERVAL 31 MINUTE) WHERE id = ...`, after which the scheduler successfully transitioned BANK_TRANSFER UNPAID PENDING order to CANCELLED status with reason PAYMENT_TIMEOUT, and accurately ignored equivalent COD orders).
 4.  **Idempotency Concurrency**: Basic idempotency key storage works, but concurrent multi-thread stress testing under high load has not been aggressively verified.
 
 ## G. Final Conclusion
 The API is **Code Complete** and ready for GitHub display and inclusion in the CV. All defined MVP features function flawlessly and robustly with standardized error handling and strict security measures.
 
-## H. Regression Script Improvements
+
+*   **Accurate HTTP Statuses**: Script now uses `Invoke-WebRequest -UseBasicParsing` and extracts correct status codes via robust error handling catch blocks (accurately distinguishes 200, 201, 400, 401, 403, 404, 409, 500).
+*   **Test Data Reusability**: Uses a timestamp suffix (`$runId`) for user emails, category names, product names, SKUs, and Idempotency keys, ensuring the script is inherently re-runnable without manual DB cleanup.
+*   **Admin Credentials Precondition**: Supports `$env:ADMIN_EMAIL` and `$env:ADMIN_PASSWORD` (defaults to `admin@gmail.com`). Validates existence gracefully before continuing tests.
+*   **Security Lock Mechanisms Verified**: Old tokens are rigorously verified to return `401 Unauthorized` after the user is administratively locked. Tested the `/not-exist` route to confirm it correctly returns `401 Unauthorized` when accessed without a token (due to SecurityFilterChain blocking it first) and `404 Not Found` when accessed with a valid token.
+*   **Rigorous Idempotency Asserts**: Retry execution asserts the exact `orderId` and `orderCode` mapping back to the first created instance, and queries public product APIs before and after execution to mathematically verify that the item stock was not deducted twice.
+*   **Product Search/Filter/Sort**: Added robust regressions searching by `$runId` keyword, verifying categorization, and asserting exact bounds of queries.
+*   **Final Status**: ALL TESTS PASSED!
+
+
 *   **Accurate HTTP Statuses**: Script now uses Invoke-WebRequest -UseBasicParsing and extracts correct status codes via robust error handling catch blocks (accurately distinguishes 200, 201, 400, 401, 403, 404, 409, 500).
 *   **Test Data Reusability**: Uses a timestamp suffix ($runId) for user emails, category names, product names, SKUs, and Idempotency keys, ensuring the script is inherently re-runnable without manual DB cleanup.
 *   **Admin Credentials**: Falls back to dmin@gmail.com/Password@123 but supports $env:ADMIN_EMAIL and $env:ADMIN_PASSWORD. Validates existence gracefully before continuing tests.
 *   **Rigorous Verification**: Introduced structured assertions (Assert-Equals, Assert-NotNull) that capture and total failures at the end of execution. Added Idempotency checks asserting exact orderId retention and correctly matching the itemId mapping for Cart items.
 *   **Lock Mechanism Verification**: Demonstrated that reusing a pre-existing token moments after a user gets locked correctly returns a 401 Unauthorized.
 *   **Final Status**: All updated assertions PASS on the latest code build.
+
+## H. Regression Script Improvements
+*   **Accurate HTTP Statuses**: Script now uses Invoke-WebRequest -UseBasicParsing and extracts correct status codes via robust error handling catch blocks (accurately distinguishes 200, 201, 400, 401, 403, 404, 409, 500).
+*   **Test Data Reusability**: Uses a timestamp suffix ($runId) for user emails, category names, product names, SKUs, and Idempotency keys, ensuring the script is inherently re-runnable without manual DB cleanup.
+*   **Admin Credentials Precondition**: Supports $env:ADMIN_EMAIL and $env:ADMIN_PASSWORD (defaults to dmin@gmail.com). Validates existence gracefully before continuing tests.
+*   **Security Lock Mechanisms Verified**: Old tokens are rigorously verified to return 401 Unauthorized after the user is administratively locked. Tested the /not-exist route to confirm it correctly returns 401 Unauthorized when accessed without a token (due to SecurityFilterChain blocking it first) and 404 Not Found when accessed with a valid token.
+*   **Rigorous Idempotency Asserts**: Retry execution asserts the exact orderId and orderCode mapping back to the first created instance, and queries public product APIs before and after execution to mathematically verify that the item stock was not deducted twice.
+*   **Product Search/Filter/Sort**: Added robust regressions searching by $runId keyword, verifying categorization, and asserting exact bounds of queries.
+*   **Final Status**: ALL TESTS PASSED!

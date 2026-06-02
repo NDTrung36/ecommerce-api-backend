@@ -69,6 +69,12 @@ public class GlobalExceptionHandler {
         return ApiResponse.error("HTTP method not supported");
     }
 
+    @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public ApiResponse<Object> handleNoResourceFound(org.springframework.web.servlet.resource.NoResourceFoundException ex) {
+        return ApiResponse.error("Endpoint not found: " + ex.getResourcePath());
+    }
+
     @ExceptionHandler(ResourceNotFoundException.class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public ApiResponse<Object> handleResourceNotFound(ResourceNotFoundException ex) {

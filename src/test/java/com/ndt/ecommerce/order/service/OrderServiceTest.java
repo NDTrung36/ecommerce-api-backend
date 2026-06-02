@@ -123,7 +123,10 @@ public class OrderServiceTest {
 
         when(idempotencyKeyRepository.findByUserIdAndIdempotencyKey(1L, "key-123"))
                 .thenReturn(Optional.of(key));
-        when(orderRepository.findByIdAndUserId(99L, 1L)).thenReturn(Optional.of(oldOrder));
+        
+        OrderResponse mockedResponse = new OrderResponse();
+        mockedResponse.setId(99L);
+        when(self.getMyOrderById(99L)).thenReturn(mockedResponse);
 
         OrderResponse response = orderService.checkout(checkoutRequest, "key-123");
 

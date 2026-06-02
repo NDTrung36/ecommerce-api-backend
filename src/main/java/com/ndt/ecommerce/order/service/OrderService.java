@@ -88,9 +88,7 @@ public class OrderService {
                 throw new ConflictException("Idempotency key reused with different request");
             }
             if (keyRecord.getStatus() == IdempotencyStatus.SUCCESS && keyRecord.getOrderId() != null) {
-                Order order = orderRepository.findByIdAndUserId(keyRecord.getOrderId(), userId)
-                        .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
-                return mapToOrderResponse(order);
+                return self.getMyOrderById(keyRecord.getOrderId());
             }
             if (keyRecord.getStatus() == IdempotencyStatus.PROCESSING) {
                 throw new ConflictException("Request is already being processed");
@@ -121,9 +119,7 @@ public class OrderService {
                     throw new ConflictException("Idempotency key reused with different request");
                 }
                 if (keyRecord.getStatus() == IdempotencyStatus.SUCCESS && keyRecord.getOrderId() != null) {
-                    Order order = orderRepository.findByIdAndUserId(keyRecord.getOrderId(), userId)
-                            .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
-                    return mapToOrderResponse(order);
+                    return self.getMyOrderById(keyRecord.getOrderId());
                 }
                 if (keyRecord.getStatus() == IdempotencyStatus.PROCESSING) {
                     throw new ConflictException("Request is already being processed");

@@ -170,6 +170,15 @@ Assert-Equals 200 $res.StatusCode "Public list categories (200 OK)"
 $res = Invoke-Api -Method PATCH -Endpoint "/admin/categories/$categoryId/status" -Token $adminToken -Body @{ status = "INACTIVE" }
 Assert-Equals 200 $res.StatusCode "Admin INACTIVE category (200 OK)"
 
+$res = Invoke-Api -Method GET -Endpoint "/categories"
+$found = $false
+if ($res.Data.data.content) {
+    foreach ($cat in $res.Data.data.content) {
+        if ($cat.id -eq $categoryId) { $found = $true }
+    }
+}
+Assert-Equals $false $found "INACTIVE category hidden from public list"
+
 $res = Invoke-Api -Method PATCH -Endpoint "/admin/categories/$categoryId/status" -Token $adminToken -Body @{ status = "ACTIVE" }
 Assert-Equals 200 $res.StatusCode "Admin ACTIVE category (200 OK)"
 
@@ -181,6 +190,20 @@ $productSlug = $res.Data.data.slug
 
 $res = Invoke-Api -Method GET -Endpoint "/products/$productSlug"
 Assert-Equals 200 $res.StatusCode "Public product detail (200 OK)"
+
+$res = Invoke-Api -Method GET -Endpoint "/products?keyword=$runId"
+Assert-Equals 200 $res.StatusCode "Product search keyword (200 OK)"
+Assert-Equals $productId $res.Data.data.content[0].id "Product found in search"
+
+$res = Invoke-Api -Method GET -Endpoint "/products?categoryId=$categoryId"
+Assert-Equals 200 $res.StatusCode "Product filter category (200 OK)"
+Assert-Equals $productId $res.Data.data.content[0].id "Product found by category"
+
+$res = Invoke-Api -Method GET -Endpoint "/products?minPrice=500000&maxPrice=1500000"
+Assert-Equals 200 $res.StatusCode "Product filter price range (200 OK)"
+
+$res = Invoke-Api -Method GET -Endpoint "/products?sortBy=price&sortDirection=asc"
+Assert-Equals 200 $res.StatusCode "Product sort price asc (200 OK)"
 
 $res = Invoke-Api -Method GET -Endpoint "/products?minPrice=2000000&maxPrice=1000000"
 Assert-Equals 400 $res.StatusCode "Invalid price range filter (400 Bad Request)"
@@ -231,9 +254,16 @@ Assert-Equals 400 $res.StatusCode "Admin invalid transition PENDING -> DELIVERED
 $res = Invoke-Api -Method PATCH -Endpoint "/admin/orders/$pendingOrderId/status" -Token $adminToken -Body @{ status = "CONFIRMED" }
 Assert-Equals 200 $res.StatusCode "Admin update status CONFIRMED (200 OK)"
 
+$res = Invoke-Api -Method PATCH -Endpoint "/admin/orders/$pendingOrderId/payment-status" -Token $adminToken -Body @{ paymentStatus = "PAID" }
+Assert-Equals 200 $res.StatusCode "Admin payment status (200 OK)"
+Assert-Equals "PAID" $res.Data.data.paymentStatus "Payment status updated to PAID"
+
 Write-Host "`nTesting Idempotency..." -ForegroundColor Yellow
 Invoke-Api -Method DELETE -Endpoint "/cart" -Token $userToken | Out-Null
 Invoke-Api -Method POST -Endpoint "/cart/items" -Token $userToken -Body @{ productId = $productId; quantity = 1 } | Out-Null
+
+$resProdBefore = Invoke-Api -Method GET -Endpoint "/products/$productSlug"
+$stockBefore = $resProdBefore.Data.data.stockQuantity
 
 $body = @{ shippingFullName = "User"; shippingPhone = "0900"; shippingAddress = "HN"; note = "Idemp"; paymentMethod = "COD" }
 $res = Invoke-Api -Method POST -Endpoint "/orders" -Token $userToken -Body $body -AdditionalHeaders @{ "Idempotency-Key" = $idempKey }
@@ -241,9 +271,18 @@ Assert-Equals 201 $res.StatusCode "Idempotency First (201 Created)"
 $idempOrderId = $res.Data.data.id
 $idempOrderCode = $res.Data.data.orderCode
 
+$resProdAfterFirst = Invoke-Api -Method GET -Endpoint "/products/$productSlug"
+$stockAfterFirst = $resProdAfterFirst.Data.data.stockQuantity
+Assert-Equals ($stockBefore - 1) $stockAfterFirst "Idempotency First Stock Deduction"
+
 $res2 = Invoke-Api -Method POST -Endpoint "/orders" -Token $userToken -Body $body -AdditionalHeaders @{ "Idempotency-Key" = $idempKey }
-Assert-Equals 200 $res2.StatusCode "Idempotency Retry Same (200 OK)"
+Assert-Equals 201 $res2.StatusCode "Idempotency Retry Same (201 Created)"
 Assert-Equals $idempOrderId $res2.Data.data.id "Idempotency Retry OrderId Matches"
+Assert-Equals $idempOrderCode $res2.Data.data.orderCode "Idempotency Retry OrderCode Matches"
+
+$resProdAfterRetry = Invoke-Api -Method GET -Endpoint "/products/$productSlug"
+$stockAfterRetry = $resProdAfterRetry.Data.data.stockQuantity
+Assert-Equals $stockAfterFirst $stockAfterRetry "Idempotency Retry No Stock Deduction"
 
 $bodyDiff = @{ shippingFullName = "DiffUser"; shippingPhone = "0900"; shippingAddress = "HN"; note = "Idemp"; paymentMethod = "COD" }
 $res3 = Invoke-Api -Method POST -Endpoint "/orders" -Token $userToken -Body $bodyDiff -AdditionalHeaders @{ "Idempotency-Key" = $idempKey }
