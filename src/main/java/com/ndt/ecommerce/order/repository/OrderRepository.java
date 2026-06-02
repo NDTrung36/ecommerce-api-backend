@@ -9,8 +9,22 @@ import org.springframework.stereotype.Repository;
 
 import java.util.Optional;
 
+import com.ndt.ecommerce.order.enums.OrderStatus;
+import com.ndt.ecommerce.order.enums.PaymentMethod;
+import com.ndt.ecommerce.order.enums.PaymentStatus;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
 @Repository
 public interface OrderRepository extends JpaRepository<Order, Long>, JpaSpecificationExecutor<Order> {
+
+    List<Order> findByOrderStatusAndPaymentMethodAndPaymentStatusAndCreatedAtBefore(
+            OrderStatus orderStatus,
+            PaymentMethod paymentMethod,
+            PaymentStatus paymentStatus,
+            LocalDateTime createdAtBefore
+    );
 
     Optional<Order> findByOrderCode(String orderCode);
 
