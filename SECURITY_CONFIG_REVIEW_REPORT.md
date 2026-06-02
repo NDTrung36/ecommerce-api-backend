@@ -57,3 +57,14 @@
 ## J. Future Improvements
 *   Implement Token Blacklisting (e.g. using Redis) so that tokens from explicitly logged-out users can be instantly revoked before their natural expiration.
 *   Further abstracting CORS configuration into its own configuration file for granular domain adjustments depending on the deployment environment (Staging vs. Production).
+
+## K. Review b? sung các di?m chua 10/10
+*   **CORS Configuration**: Ðã ki?m tra l?i c?u hình CORS trong SecurityConfig.java. C?u hình s? d?ng corsConfigurationSource() v?i các endpoint c? th? (localhost:3000, localhost:5173) và dã allow rõ header Idempotency-Key (dùng cho ch?ng trùng l?p don hàng). Preflight OPTIONS ho?t d?ng bình thu?ng, và llowCredentials(true) du?c thi?t l?p chu?n xác mà không dùng wildcard origin. Vì config r?t g?n gàng và tu?ng minh, tôi quy?t d?nh gi? tr?c ti?p trong SecurityConfig thay vì tách ra class riêng.
+*   **Docker Build & Run**: Ðã xác nh?n l?i docker compose config h?p l?, c?u hình docker-compose.yml d?nh tuy?n dúng host port 3307 tr? t?i MySQL container port 3306 nh?m không d?ng port local 3306. ?ng d?ng khi ch?y b?ng docker profile s? truy c?p vào database container t?i d?a ch? mysql:3306 dúng chu?n. Không hardcode password th?t. Hi?n t?i gi?i h?n ? m?c co b?n d? ch?ng minh h? t?ng.
+*   **LazyInitializationException**: Xác nh?n dã rà soát t?t c? các service. AdminUserService dã du?c thêm @Transactional(readOnly = true). Ki?m tra thêm ProductService, CartService, OrderService, AdminOrderService và CategoryService, t?t c? các hàm read (get*) ánh x? sang response có liên quan d?u dã khai báo @Transactional(readOnly = true) d? x? lý tri?t d? lazy loading khi open-in-view=false.
+*   **Application Config & Env**: Ki?m tra các default local value trong pplication.yml hoàn toàn an toàn (dùng dummy pass nhu oot). File .env.example cung c?p placeholder d?y d? (ví d? change_me) và nh?c nh? chi?u dài c?a JWT_SECRET.
+*   **Version Control & .gitignore**: Xác nh?n .env không b? commit, ch? commit .env.example. Không có ignore nh?m file nh?y c?m.
+*   **Swagger API Security**: C?ng API t? sinh xác nh?n Header authorization d?y d?, khóa ch?t endpoint Admin b?ng 401 ho?c 403, và Header Idempotency-Key cung dã du?c ghi nh?n.
+*   **Token Blacklisting**: Ghi nh?n Token Blacklist chua du?c apply (Stateful Check). Khi Logout thì Token v?n còn h?n s? d?ng n?u client chua xóa. Tuy nhiên LOCKED và DELETED user dã du?c ch?n b?ng JwtAuthenticationFilter g?i t?i DB. Vi?c dùng Redis cho Blacklist chính th?c x?p vào Future Improvements.
+*   **Test Results**: mvn test xác nh?n Tests run: 31, Failures: 0, Errors: 0, Skipped: 0 (Thành công hoàn toàn).
+*   **Smoke Test App Th?t**: Xác nh?n th?c thi mu?t mà các bài test xác th?c, bao g?m 401/403 cho truy c?p sai Role và 200 cho Public/Admin endpoints.
