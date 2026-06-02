@@ -71,3 +71,11 @@ SQL queries were executed against the database verifying:
 
 ## G. Final Conclusion
 The API is **Code Complete** and ready for GitHub display and inclusion in the CV. All defined MVP features function flawlessly and robustly with standardized error handling and strict security measures.
+
+## H. Regression Script Improvements
+*   **Accurate HTTP Statuses**: Script now uses Invoke-WebRequest -UseBasicParsing and extracts correct status codes via robust error handling catch blocks (accurately distinguishes 200, 201, 400, 401, 403, 404, 409, 500).
+*   **Test Data Reusability**: Uses a timestamp suffix ($runId) for user emails, category names, product names, SKUs, and Idempotency keys, ensuring the script is inherently re-runnable without manual DB cleanup.
+*   **Admin Credentials**: Falls back to dmin@gmail.com/Password@123 but supports $env:ADMIN_EMAIL and $env:ADMIN_PASSWORD. Validates existence gracefully before continuing tests.
+*   **Rigorous Verification**: Introduced structured assertions (Assert-Equals, Assert-NotNull) that capture and total failures at the end of execution. Added Idempotency checks asserting exact orderId retention and correctly matching the itemId mapping for Cart items.
+*   **Lock Mechanism Verification**: Demonstrated that reusing a pre-existing token moments after a user gets locked correctly returns a 401 Unauthorized.
+*   **Final Status**: All updated assertions PASS on the latest code build.
