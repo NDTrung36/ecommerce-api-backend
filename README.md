@@ -1,78 +1,194 @@
-# E-commerce Backend API
+# E-Commerce Backend API
 
-Backend API for E-commerce project using Spring Boot 3, Spring Security, JWT, JPA and MySQL.
+Spring Boot backend API for an e-commerce platform supporting authentication, product management, cart, checkout, order management, admin management, JWT security, Swagger documentation and Docker-based setup.
 
 ## Tech Stack
-* Java 17
-* Spring Boot 3
-* Maven
-* Spring Web
-* Spring Data JPA
-* Spring Security
-* MySQL
-* Lombok
-* Validation
-* Swagger/OpenAPI
-* Docker
-* Git/GitHub
+
+- Java 17
+- Spring Boot 3
+- Spring Web
+- Spring Data JPA
+- Spring Security
+- JWT
+- MySQL
+- Lombok
+- Validation
+- Swagger/OpenAPI
+- Docker
+- Maven
+- Postman
+
+## Main Features
+
+### Auth
+
+- Register
+- Login
+- JWT authentication
+- Role-based access control
+
+### User
+
+- View/update profile
+
+### Product
+
+- Category management
+- Product CRUD
+- Search/filter/pagination/sorting
+
+### Cart
+
+- Add item
+- Update quantity
+- Remove item
+- Clear cart
+
+### Order
+
+- Checkout from cart
+- Product snapshot in order item
+- Atomic stock deduction
+- Order history/detail
+- Cancel order and restore stock
+
+### Admin
+
+- Admin category/product/user/order management
+- Order status transition
+- Payment status transition
+- Lock/unlock/delete user
+
+### System
+
+- Global exception handling
+- Standard API response
+- Swagger docs
+- Docker support
+
+## Business Highlights
+
+- Backend does not trust price from client during checkout.
+- Checkout runs in transaction.
+- OrderItem stores product snapshot.
+- Stock is deducted using atomic update to reduce overselling risk.
+- Cancelling order restores stock.
+- Soft delete for user/category/product.
+- Admin cannot lock/delete themselves.
+- Standardized error response.
 
 ## Project Structure
-The project follows a feature-based package structure:
-```
+
+```text
 com.ndt.ecommerce
-├── auth
-├── user
-├── role
-├── category
-├── product
-├── cart
-├── order
-├── common
-├── config
-└── security
+|-- auth
+|-- user
+|-- role
+|-- category
+|-- product
+|-- cart
+|-- order
+|-- common
+|-- config
+`-- security
 ```
 
-## Database Setup
-The application connects to a local MySQL instance on port **3306**.
+## API Documentation
 
-Alternatively, you can use Docker Compose (exposed on port **3307**):
-```bash
-docker-compose up -d
+- Swagger UI: http://localhost:8080/swagger-ui/index.html
+
+## How to Run Locally
+
+Requirements:
+
+- Java 17
+- Maven
+- MySQL 8.x
+
+Create database:
+
+```sql
+CREATE DATABASE ecommerce_db
+CHARACTER SET utf8mb4
+COLLATE utf8mb4_unicode_ci;
 ```
-> **Note:** If using Docker, update `application.yml` datasource URL to port `3307`.
 
-## Connecting to MySQL
-```bash
-mysql -u root -p
-```
-Enter the password configured for your MySQL instance.
+Check `src/main/resources/application.yml`:
 
-## Running the Spring Boot App locally
-Ensure the MySQL database is running, then use Maven to run the application:
+- host: `localhost`
+- port: `3306`
+- database: `ecommerce_db`
+
+Run:
+
 ```bash
 mvn spring-boot:run
 ```
-Or build the jar and run:
+
+## How to Run with Docker
+
+The repository includes a Dockerfile and docker-compose setup.
+
+Local mode keeps using MySQL on port `3306` from `application.yml`.
+
+Docker mode uses a separate MySQL container mapped to host port `3307` to avoid conflicts with the local MySQL instance.
+
+Start only MySQL:
+
 ```bash
-mvn clean package
-java -jar target/ecommerce-0.0.1-SNAPSHOT.jar
+docker compose up -d mysql
 ```
 
-## API Endpoints
-- **Health Check API**: `GET http://localhost:8080/api/v1/health`
-- **Swagger UI**: [http://localhost:8080/swagger-ui/index.html](http://localhost:8080/swagger-ui/index.html)
+Start the full stack:
 
-## Database Tables (Phase 2)
-After running the application, Hibernate auto-creates the following tables:
-- `users`, `roles`, `user_roles`
-- `categories`, `products`
-- `carts`, `cart_items`
-- `orders`, `order_items`
+```bash
+docker compose up -d --build
+```
 
-## Development Progress
-- [x] Phase 1: Project Setup & Configuration
-- [x] Phase 2: Entity & Relationships
-- [ ] Phase 3: Authentication & Authorization (JWT)
-- [ ] Phase 4: Product Management
-- [ ] Phase 5: Cart Management
-- [ ] Phase 6: Order Processing & Checkout
+In Docker mode, the application connects to MySQL by service name:
+
+```text
+jdbc:mysql://mysql:3306/ecommerce_db
+```
+
+The app uses profile `docker` when started through docker-compose.
+
+## Environment Variables
+
+Create a local `.env` file from `.env.example`.
+
+Example variables:
+
+```env
+MYSQL_DATABASE=ecommerce_db
+MYSQL_ROOT_PASSWORD=change_me
+MYSQL_PORT=3307
+
+JWT_SECRET=change_me_to_a_long_secret_key_at_least_32_chars
+JWT_EXPIRATION_MS=86400000
+```
+
+## Postman Collection
+
+- `docs/postman/ecommerce-backend-api.postman_collection.json`
+
+## Test Accounts
+
+No default admin seed account is provided.
+
+To grant `ROLE_ADMIN` for local development, run:
+
+```sql
+SELECT id FROM users WHERE email = 'user1@gmail.com';
+SELECT id FROM roles WHERE name = 'ROLE_ADMIN';
+
+INSERT IGNORE INTO user_roles(user_id, role_id)
+SELECT u.id, r.id
+FROM users u
+JOIN roles r ON r.name = 'ROLE_ADMIN'
+WHERE u.email = 'user1@gmail.com';
+```
+
+## Git Commit Message
+
+`refactor/docs: prepare project documentation and Postman collection`

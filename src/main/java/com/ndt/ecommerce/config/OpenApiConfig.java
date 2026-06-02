@@ -16,7 +16,7 @@ public class OpenApiConfig {
                 .info(new Info()
                         .title("E-commerce Backend API")
                         .version("v1.0.0")
-                        .description("Backend API for E-commerce project using Spring Boot 3, Spring Security, JWT, JPA and MySQL."))
+                        .description("Spring Boot backend API for an e-commerce platform supporting authentication, product management, cart, checkout, order management, admin management, JWT security, Swagger documentation and Docker-based setup."))
                 .components(new Components()
                         .addSecuritySchemes("bearerAuth",
                                 new SecurityScheme()
