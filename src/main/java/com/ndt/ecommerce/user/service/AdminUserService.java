@@ -31,6 +31,7 @@ public class AdminUserService {
 
     private final UserRepository userRepository;
 
+    @Transactional(readOnly = true)
     public PageResponse<AdminUserResponse> getAdminUsers(String keyword, UserStatus status, RoleName roleName, int page, int size, String sortBy, String sortDirection) {
         Sort sort = Sort.by(Sort.Direction.fromString(sortDirection), sortBy);
         Pageable pageable = PageRequest.of(page, size, sort);
@@ -52,6 +53,7 @@ public class AdminUserService {
                 .build();
     }
 
+    @Transactional(readOnly = true)
     public AdminUserResponse getAdminUserById(Long userId) {
         User user = getUserById(userId);
         return mapToAdminUserResponse(user);
