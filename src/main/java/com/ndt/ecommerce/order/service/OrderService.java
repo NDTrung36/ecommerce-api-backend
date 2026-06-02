@@ -143,7 +143,7 @@ public class OrderService {
         order.setShippingFee(shippingFee);
         order.setDiscountAmount(discountAmount);
         order.setTotalAmount(totalAmount);
-        order.setItems(orderItems);
+        order.getItems().addAll(orderItems);
 
         // Save order
         Order savedOrder = orderRepository.save(order);
