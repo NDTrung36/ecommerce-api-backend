@@ -26,7 +26,7 @@ public class CustomAccessDeniedHandler implements AccessDeniedHandler {
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setStatus(HttpServletResponse.SC_FORBIDDEN);
 
-        ApiResponse<Object> apiResponse = ApiResponse.error("Access denied: You don't have permission to access this resource");
+        ApiResponse<Object> apiResponse = ApiResponse.error("Access denied");
 
         ObjectMapper mapper = new ObjectMapper();
         mapper.registerModule(new JavaTimeModule());
