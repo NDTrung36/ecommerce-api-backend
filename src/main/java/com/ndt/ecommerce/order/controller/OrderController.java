@@ -35,8 +35,16 @@ public class OrderController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Create order from cart (checkout)")
-    public ApiResponse<OrderResponse> checkout(@Valid @RequestBody CheckoutRequest request) {
-        OrderResponse response = orderService.checkout(request);
+    public ApiResponse<OrderResponse> checkout(
+            @Valid @RequestBody CheckoutRequest request,
+            @io.swagger.v3.oas.annotations.Parameter(description = "Idempotency key to prevent duplicate orders on retry")
+            @org.springframework.web.bind.annotation.RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        
+        if (idempotencyKey != null && idempotencyKey.isBlank()) {
+            throw new com.ndt.ecommerce.common.exception.BadRequestException("Invalid Idempotency-Key");
+        }
+        
+        OrderResponse response = orderService.checkout(request, idempotencyKey);
         return ApiResponse.success("Create order successfully", response);
     }
 

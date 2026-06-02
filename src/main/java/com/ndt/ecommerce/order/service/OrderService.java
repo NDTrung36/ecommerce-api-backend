@@ -22,9 +22,17 @@ import com.ndt.ecommerce.product.entity.Product;
 import com.ndt.ecommerce.product.enums.ProductStatus;
 import com.ndt.ecommerce.product.repository.ProductRepository;
 import com.ndt.ecommerce.security.SecurityUtils;
+import com.ndt.ecommerce.common.exception.ConflictException;
+import com.ndt.ecommerce.idempotency.entity.IdempotencyKey;
+import com.ndt.ecommerce.idempotency.entity.IdempotencyStatus;
+import com.ndt.ecommerce.idempotency.repository.IdempotencyKeyRepository;
+import com.ndt.ecommerce.idempotency.util.IdempotencyHelper;
 import com.ndt.ecommerce.user.entity.User;
 import com.ndt.ecommerce.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -47,6 +55,11 @@ public class OrderService {
     private final CartItemRepository cartItemRepository;
     private final ProductRepository productRepository;
     private final UserRepository userRepository;
+    private final IdempotencyKeyRepository idempotencyKeyRepository;
+
+    @Autowired
+    @Lazy
+    private OrderService self;
 
     private static final Set<String> ALLOWED_SORT_FIELDS = Set.of(
             "createdAt", "updatedAt", "totalAmount", "orderStatus"
@@ -55,6 +68,84 @@ public class OrderService {
     private static final Set<OrderStatus> CANCELLABLE_STATUSES = Set.of(
             OrderStatus.PENDING, OrderStatus.CONFIRMED, OrderStatus.PREPARING
     );
+
+    /**
+     * Checkout with Idempotency-Key support.
+     */
+    public OrderResponse checkout(CheckoutRequest request, String idempotencyKey) {
+        if (idempotencyKey == null || idempotencyKey.isBlank()) {
+            return self.checkout(request);
+        }
+
+        Long userId = SecurityUtils.getCurrentUserId();
+        String requestHash = IdempotencyHelper.generateRequestHash(userId, request);
+
+        IdempotencyKey keyRecord = idempotencyKeyRepository.findByUserIdAndIdempotencyKey(userId, idempotencyKey)
+                .orElse(null);
+
+        if (keyRecord != null) {
+            if (!keyRecord.getRequestHash().equals(requestHash)) {
+                throw new ConflictException("Idempotency key reused with different request");
+            }
+            if (keyRecord.getStatus() == IdempotencyStatus.SUCCESS && keyRecord.getOrderId() != null) {
+                Order order = orderRepository.findByIdAndUserId(keyRecord.getOrderId(), userId)
+                        .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
+                return mapToOrderResponse(order);
+            }
+            if (keyRecord.getStatus() == IdempotencyStatus.PROCESSING) {
+                throw new ConflictException("Request is already being processed");
+            }
+            if (keyRecord.getStatus() == IdempotencyStatus.FAILED) {
+                throw new ConflictException("Previous request failed, please use a new Idempotency-Key");
+            }
+        }
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+
+        if (keyRecord == null) {
+            keyRecord = IdempotencyKey.builder()
+                    .user(user)
+                    .idempotencyKey(idempotencyKey)
+                    .requestHash(requestHash)
+                    .status(IdempotencyStatus.PROCESSING)
+                    .expiresAt(LocalDateTime.now().plusHours(24))
+                    .build();
+            try {
+                keyRecord = idempotencyKeyRepository.save(keyRecord);
+            } catch (DataIntegrityViolationException e) {
+                keyRecord = idempotencyKeyRepository.findByUserIdAndIdempotencyKey(userId, idempotencyKey)
+                        .orElseThrow(() -> new ConflictException("Request is already being processed"));
+
+                if (!keyRecord.getRequestHash().equals(requestHash)) {
+                    throw new ConflictException("Idempotency key reused with different request");
+                }
+                if (keyRecord.getStatus() == IdempotencyStatus.SUCCESS && keyRecord.getOrderId() != null) {
+                    Order order = orderRepository.findByIdAndUserId(keyRecord.getOrderId(), userId)
+                            .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
+                    return mapToOrderResponse(order);
+                }
+                if (keyRecord.getStatus() == IdempotencyStatus.PROCESSING) {
+                    throw new ConflictException("Request is already being processed");
+                }
+                if (keyRecord.getStatus() == IdempotencyStatus.FAILED) {
+                    throw new ConflictException("Previous request failed, please use a new Idempotency-Key");
+                }
+            }
+        }
+
+        try {
+            OrderResponse response = self.checkout(request);
+            keyRecord.setOrderId(response.getId());
+            keyRecord.setStatus(IdempotencyStatus.SUCCESS);
+            idempotencyKeyRepository.save(keyRecord);
+            return response;
+        } catch (Exception e) {
+            keyRecord.setStatus(IdempotencyStatus.FAILED);
+            idempotencyKeyRepository.save(keyRecord);
+            throw e;
+        }
+    }
 
     /**
      * Create an order from the current user's cart.
