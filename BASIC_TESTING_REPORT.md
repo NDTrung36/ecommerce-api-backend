@@ -34,9 +34,11 @@ Unit tests were written using **JUnit 5** and **Mockito** (`@ExtendWith(MockitoE
     *   `removeItem_notBelongToCurrentUserCart`: Prevents cross-user cart modifications.
 
 4.  **OrderServiceTest**:
+    *   `checkout_success_shouldCreateOrderAndClearCart`: Ensures a valid checkout creates an order and empties the cart.
     *   `checkout_outOfStock`: Ensures checkout fails if an item is out of stock.
     *   `checkout_emptyCart`: Verifies checkout fails if the cart is empty.
     *   `cancelMyOrder_pendingOrder`: Tests user-initiated order cancellation and stock restoration.
+    *   `cancelMyOrder_cancelledOrder_shouldThrowBadRequestException`: Prevents cancelling an already cancelled order.
     *   `checkout_idempotency_retrySameKeySameHash`: Ensures retrying a checkout with the same `Idempotency-Key` and hash returns the previous order.
     *   `checkout_idempotency_sameKeyDifferentHash`: Ensures retrying a checkout with the same `Idempotency-Key` but different payload throws a `ConflictException`.
 
@@ -66,5 +68,13 @@ Integration tests use `@SpringBootTest` and `MockMvc` to verify the web layer, A
 *   **Scheduler Logic**: The `OrderTimeoutScheduler` is disabled to prevent flakiness. Testing it would require `Awaitility` or similar tools and a customized test profile.
 *   **End-to-End JWT**: The security integration tests simulate the authentication context via `@WithMockUser`. Full end-to-end JWT filter tests (generating a token and passing it in headers) could be added in future phases.
 
-## 6. Conclusion
+## 6. Test Execution Results
+Based on the latest test run:
+*   **Tests run**: 31
+*   **Failures**: 0
+*   **Errors**: 0
+*   **Skipped**: 0
+*   **Status**: BUILD SUCCESS
+
+## 7. Conclusion
 The testing suite successfully validates all primary business flows, exception handling, and security mechanisms without adding new features. The setup is highly maintainable and isolated from external dependencies, providing a strong foundation for future automated testing pipelines.

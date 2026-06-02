@@ -164,6 +164,38 @@ public class OrderServiceTest {
     }
 
     @Test
+    void checkout_success_shouldCreateOrderAndClearCart() {
+        Product testProduct = new Product();
+        testProduct.setId(1L);
+        testProduct.setStatus(ProductStatus.ACTIVE);
+        testProduct.setPrice(BigDecimal.valueOf(100));
+
+        CartItem cartItem = new CartItem();
+        cartItem.setProduct(testProduct);
+        cartItem.setQuantity(2);
+
+        when(userRepository.findById(1L)).thenReturn(Optional.of(testUser));
+        when(cartRepository.findByUserId(1L)).thenReturn(Optional.of(testCart));
+        when(cartItemRepository.findByCartId(1L)).thenReturn(List.of(cartItem));
+        when(productRepository.decreaseStock(anyLong(), anyInt(), any())).thenReturn(1);
+        
+        Order savedOrder = new Order();
+        savedOrder.setId(10L);
+        savedOrder.setUser(testUser);
+        savedOrder.setOrderStatus(OrderStatus.PENDING);
+        savedOrder.setPaymentMethod(PaymentMethod.COD);
+        savedOrder.setItems(new ArrayList<>());
+        when(orderRepository.save(any(Order.class))).thenReturn(savedOrder);
+
+        OrderResponse response = orderService.checkout(checkoutRequest);
+
+        assertThat(response).isNotNull();
+        assertThat(response.getId()).isEqualTo(10L);
+        verify(orderRepository).save(any(Order.class));
+        verify(cartItemRepository).deleteByCartId(1L);
+    }
+
+    @Test
     void cancelMyOrder_pendingOrder_shouldCancelAndRestoreStock() {
         Order order = new Order();
         order.setId(1L);
