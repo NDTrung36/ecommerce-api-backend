@@ -8,74 +8,71 @@ Spring Boot backend API for an e-commerce platform supporting authentication, pr
 - Spring Boot 3
 - Spring Web
 - Spring Data JPA
-- Spring Security
+- Spring Security 6
 - JWT
 - MySQL
 - Lombok
 - Validation
 - Swagger/OpenAPI
-- Docker
+- Docker / Docker Compose
 - Maven
+- JUnit 5 / Mockito / MockMvc
+- PowerShell (for Regression Testing)
 - Postman
 
 ## Main Features
 
 ### Auth
-
-- Register
-- Login
+- Register & Login
 - JWT authentication
-- Role-based access control
+- Role-based access control (USER / ADMIN)
 
 ### User
-
 - View/update profile
 
 ### Product
-
 - Category management
 - Product CRUD
 - Search/filter/pagination/sorting
 
 ### Cart
-
 - Add item
 - Update quantity
 - Remove item
 - Clear cart
 
 ### Order
-
 - Checkout from cart
 - Product snapshot in order item
 - Atomic stock deduction
 - Order history/detail
 - Cancel order and restore stock
+- Checkout Idempotency-Key
 
 ### Admin
-
 - Admin category/product/user/order management
 - Order status transition
 - Payment status transition
 - Lock/unlock/delete user
 
 ### System
-
 - Global exception handling
 - Standard API response
 - Swagger docs
 - Docker support
+- Scheduled jobs
 
 ## Business Highlights
 
-- Backend does not trust price from client during checkout.
-- Checkout runs in transaction.
-- OrderItem stores product snapshot.
-- Stock is deducted using atomic update to reduce overselling risk.
-- Cancelling order restores stock.
-- Soft delete for user/category/product.
-- Admin cannot lock/delete themselves.
-- Standardized error response.
+- **JWT + RBAC**: Secure authentication and role-based access control.
+- **Product Search/Filter/Sorting**: Robust API for querying products with pagination.
+- **Checkout Transaction**: Backend does not trust price from client during checkout and process runs in an ACID transaction.
+- **OrderItem Snapshot**: Product details are snapshot into OrderItem to preserve historical accuracy.
+- **Atomic Stock Deduction**: Stock is deducted using atomic SQL updates to eliminate overselling under concurrency.
+- **Product OUT_OF_STOCK Handling**: Auto-mark product as OUT_OF_STOCK when stock reaches zero.
+- **Idempotency-Key**: Implemented header `Idempotency-Key` to safely handle network retries without duplicating orders.
+- **Scheduler Auto-Cancel**: Scheduled job automatically cancels unpaid bank transfer orders and restores stock if payment times out.
+- **Testing Coverage**: Unit/Integration tests via JUnit 5 + MockMvc, backed by a comprehensive PowerShell regression script.
 
 ## Project Structure
 
@@ -92,6 +89,11 @@ com.ndt.ecommerce
 |-- config
 `-- security
 ```
+
+## Database Overview
+
+- Core tables: `users`, `roles`, `user_roles`, `categories`, `products`, `carts`, `cart_items`, `orders`, `order_items`.
+- Soft delete pattern implemented for User, Category, Product.
 
 ## API Documentation
 
@@ -128,6 +130,8 @@ $env:SPRING_DATASOURCE_USERNAME="root"
 $env:SPRING_DATASOURCE_PASSWORD="<YOUR_LOCAL_MYSQL_PASSWORD>"
 $env:JWT_SECRET="local-dev-secret-key-must-be-at-least-32-characters"
 $env:JWT_EXPIRATION_MS="86400000"
+$env:ORDER_PAYMENT_TIMEOUT_MINUTES="30"
+$env:ORDER_PAYMENT_TIMEOUT_SCHEDULER_FIXED_RATE_MS="900000"
 
 mvn spring-boot:run
 ```
@@ -185,15 +189,30 @@ JWT_SECRET=change_me_to_a_long_secret_key_at_least_32_chars
 JWT_EXPIRATION_MS=86400000
 ```
 
-## Postman Collection
+## How to Run Tests
 
-- `docs/postman/ecommerce-backend-api.postman_collection.json`
+### Unit and Integration Tests
 
-## Test Accounts
+Run Maven test goal:
+```bash
+mvn clean test
+```
+Tests are configured to use an H2 in-memory database automatically via the `application-test.yml` profile.
 
-No default admin seed account is provided.
+### Regression Script
 
-To grant `ROLE_ADMIN` for local development, run:
+After starting the application successfully (e.g. Mode A or Mode B), you can run the full end-to-end regression suite via PowerShell:
+
+```powershell
+.\docs\scripts\regression_test.ps1
+```
+
+By default, the script creates a mock admin and mock users. You can also override the admin credentials if you have predefined them. 
+
+## Admin Setup
+
+No default admin seed account is provided in the codebase to prevent security misconfigurations.
+To grant `ROLE_ADMIN` for local development, run this SQL script on your database:
 
 ```sql
 SELECT id FROM users WHERE email = 'user1@gmail.com';
@@ -206,6 +225,26 @@ JOIN roles r ON r.name = 'ROLE_ADMIN'
 WHERE u.email = 'user1@gmail.com';
 ```
 
-## Git Commit Message
+## Error Response Format
 
-`refactor/docs: prepare project documentation and Postman collection`
+All APIs follow a standard `ApiResponse` wrapper:
+
+```json
+{
+  "success": false,
+  "message": "Error description",
+  "data": null,
+  "errors": ["Validation error 1", "Validation error 2"]
+}
+```
+
+## Remaining Limitations
+- Payment gateway (e.g., VNPay, Stripe) not yet integrated; simulated as BANK_TRANSFER.
+- Token blacklist / server-side invalidation on logout is not implemented.
+- Scheduler lacks distributed lock (e.g. Redis) for multi-instance deployments.
+- Deep stress testing for concurrent idempotency has not been performed extensively.
+
+## Future Improvements
+- Implement Redis for caching (products, categories) and distributed locks for the timeout scheduler.
+- Integrate a real payment provider for order completion.
+- Add Server-Sent Events (SSE) or WebSockets for real-time order status updates.
