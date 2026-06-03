@@ -49,6 +49,19 @@ public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpec
                       @Param("status") ProductStatus status);
 
     /**
+     * Atomically mark product as OUT_OF_STOCK if stock reaches zero.
+     */
+    @Modifying
+    @Query("""
+            UPDATE Product p
+            SET p.status = com.ndt.ecommerce.product.enums.ProductStatus.OUT_OF_STOCK
+            WHERE p.id = :productId
+            AND p.stockQuantity = 0
+            AND p.status = com.ndt.ecommerce.product.enums.ProductStatus.ACTIVE
+            """)
+    int markOutOfStockIfZero(@Param("productId") Long productId);
+
+    /**
      * Atomically increase stock quantity for a product (used for order cancellation).
      *
      * @return 1 if successful

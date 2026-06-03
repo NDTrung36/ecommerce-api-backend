@@ -57,65 +57,6 @@
 SQL queries were executed against the database verifying:
 *   Users, Carts, Categories, Products exist.
 *   Deleted timestamps are `NULL` for active records.
-# FINAL REGRESSION TEST REPORT
-
-## A. Test Environment
-*   **Branch**: feature/final-regression-test
-*   **Java version**: Java 17
-*   **Spring Boot app URL**: http://localhost:8080
-*   **Database**: MySQL local port 3306 (ecommerce_db)
-*   **Date/time test**: 2026-06-02
-
-## B. Automated Test Result
-*   **Command**: `mvn test`
-*   **Result**: BUILD SUCCESS
-*   **Tests run**: 31
-*   **Failures**: 0
-*   **Errors**: 0
-*   **Skipped**: 0
-
-## C. Postman Regression Test Summary
-
-| Module | Test case | Expected result | Actual result | Status | Note |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **Auth** | Register new user | 201 Created, success=true, no passwordHash | 201 Created | PASS | Cart also generated automatically. |
-| **Auth** | Register duplicate email | 409 Conflict | 409 Conflict | PASS | |
-| **Auth** | Login successful | 200 OK, accessToken provided | 200 OK | PASS | |
-| **Auth** | Login with invalid password | 401 Unauthorized | 401 Unauthorized | PASS | |
-| **User Profile** | GET /users/me without token | 401 Unauthorized | 401 Unauthorized | PASS | Caught by Security filter. |
-| **User Profile** | GET /users/me with token | 200 OK, profile data, no passwordHash | 200 OK | PASS | |
-| **User Profile** | Update Profile | 200 OK, fields updated correctly | 200 OK | PASS | Email and roles remained unchanged. |
-| **Admin Users**| GET /admin/users with USER token | 403 Forbidden | 403 Forbidden | PASS | |
-| **Admin Users**| GET /admin/users with ADMIN token | 200 OK | 200 OK | PASS | `LazyInitializationException` fixed previously holds up. |
-| **Admin Users**| Filter users | 200 OK, correct users returned | 200 OK | PASS | |
-| **Admin Users**| Lock and Unlock user | Status changes, token verification fails when locked | Verified | PASS | |
-| **Categories** | Public list categories | 200 OK, ACTIVE categories only | 200 OK | PASS | |
-| **Categories** | Admin Create Category | 201 Created, slug generated | 201 Created | PASS | |
-| **Categories** | Admin Update Category | 200 OK | 200 OK | PASS | |
-| **Categories** | Update status INACTIVE/ACTIVE | Public API filters inactive correctly | Verified | PASS | |
-| **Products**   | Admin Create Product | 201 Created, slug/sku verified | 201 Created | PASS | |
-| **Products**   | Public list/search/filter/sort | 200 OK, data filtered properly | 200 OK | PASS | |
-| **Products**   | Invalid price range filter | 400 Bad Request | 400 Bad Request | PASS | |
-| **Cart**       | Get current user's cart | 200 OK, cart initialized | 200 OK | PASS | |
-| **Cart**       | Add item & Duplicate handling | Quantity aggregates successfully | Verified | PASS | |
-| **Cart**       | Update quantity exceeding stock | 400 Bad Request | 400 Bad Request | PASS | |
-| **Orders**     | Checkout COD | 201 Created, cart cleared, stock reduced | 201 Created | PASS | |
-| **Orders**     | My orders & Order detail | 200 OK, snapshots captured | 200 OK | PASS | |
-| **Orders**     | Cancel order | 200 OK, status CANCELLED, stock restored | 200 OK | PASS | |
-| **Admin Orders**| Admin list & filter | 200 OK, filter matches | 200 OK | PASS | |
-| **Admin Orders**| Admin invalid status transition | 400 Bad Request | 400 Bad Request | PASS | |
-| **Idempotency**| Checkout with Idempotency-Key | 201 Created, key registered | 201 Created | PASS | |
-| **Idempotency**| Retry same request | 201/200, returns original order | 200 OK | PASS | Stock was not reduced again. |
-| **Idempotency**| Retry diff request | 409 Conflict | 409 Conflict | PASS | |
-| **Scheduler**  | Auto-cancel BANK_TRANSFER timeout | Cancelled, stock restored | Verified | PASS | COD orders were ignored correctly. |
-| **Error**      | Validation Error | 400 Bad Request with field errors | 400 Bad Request | PASS | |
-| **Error**      | Invalid enum (e.g. status=ABC) | 400 Bad Request | 400 Bad Request | PASS | |
-| **Swagger**    | Access UI & perform requests | UI renders, tokens work | Verified | PASS | Idempotency-Key header available in spec. |
-
-## D. SQL Verification Summary
-SQL queries were executed against the database verifying:
-*   Users, Carts, Categories, Products exist.
-*   Deleted timestamps are `NULL` for active records.
 *   Orders possess proper tracking (status transitions, cancellations).
 *   Idempotency keys table contains successfully processed keys with accurate hashes and expires_at.
 

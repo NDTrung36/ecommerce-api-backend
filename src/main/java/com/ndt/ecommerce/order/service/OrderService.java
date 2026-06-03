@@ -205,6 +205,9 @@ public class OrderService {
                 throw new BadRequestException("Product is out of stock: " + product.getName());
             }
 
+            // Auto-mark product OUT_OF_STOCK when stock reaches zero
+            productRepository.markOutOfStockIfZero(product.getId());
+
             // Create order item snapshot
             OrderItem orderItem = OrderItem.builder()
                     .order(order)

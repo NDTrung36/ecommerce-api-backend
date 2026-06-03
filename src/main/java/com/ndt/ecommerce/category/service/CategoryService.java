@@ -30,12 +30,17 @@ import java.time.LocalDateTime;
 @Slf4j
 public class CategoryService {
 
+    private static final java.util.Set<String> ALLOWED_SORT_FIELDS = java.util.Set.of(
+            "id", "name", "slug", "status", "createdAt", "updatedAt"
+    );
+
     private final CategoryRepository categoryRepository;
     private final ProductRepository productRepository;
 
     @Transactional(readOnly = true)
     public PageResponse<CategoryResponse> getPublicCategories(String keyword, int page, int size, String sortBy, String sortDirection) {
-        Sort sort = sortDirection.equalsIgnoreCase(Sort.Direction.ASC.name()) ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
+        String finalSortBy = ALLOWED_SORT_FIELDS.contains(sortBy) ? sortBy : "createdAt";
+        Sort sort = sortDirection.equalsIgnoreCase(Sort.Direction.ASC.name()) ? Sort.by(finalSortBy).ascending() : Sort.by(finalSortBy).descending();
         Pageable pageable = PageRequest.of(page, size, sort);
 
         Page<Category> categoryPage = categoryRepository.findAllByStatusAndKeyword(CategoryStatus.ACTIVE, keyword, pageable);
@@ -58,7 +63,8 @@ public class CategoryService {
 
     @Transactional(readOnly = true)
     public PageResponse<CategoryResponse> getAdminCategories(String keyword, CategoryStatus status, int page, int size, String sortBy, String sortDirection) {
-        Sort sort = sortDirection.equalsIgnoreCase(Sort.Direction.ASC.name()) ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
+        String finalSortBy = ALLOWED_SORT_FIELDS.contains(sortBy) ? sortBy : "createdAt";
+        Sort sort = sortDirection.equalsIgnoreCase(Sort.Direction.ASC.name()) ? Sort.by(finalSortBy).ascending() : Sort.by(finalSortBy).descending();
         Pageable pageable = PageRequest.of(page, size, sort);
 
         Page<Category> categoryPage = categoryRepository.findAllByStatusAndKeyword(status, keyword, pageable);

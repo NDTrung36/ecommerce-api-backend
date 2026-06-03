@@ -119,11 +119,26 @@ Check `src/main/resources/application.yml`:
 - port: `3306`
 - database: `ecommerce_db`
 
-Run:
+Before running the application locally, you must set the required environment variables. 
+If `SPRING_DATASOURCE_PASSWORD` is not set, the app will fail to connect with an `Access denied` error.
+
+PowerShell example:
+
+```powershell
+$env:SPRING_DATASOURCE_URL="jdbc:mysql://localhost:3306/ecommerce_db?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=Asia/Ho_Chi_Minh&allowPublicKeyRetrieval=true"
+$env:SPRING_DATASOURCE_USERNAME="root"
+$env:SPRING_DATASOURCE_PASSWORD="your_mysql_password"
+$env:JWT_SECRET="local-dev-secret-key-must-be-at-least-32-characters"
+$env:JWT_EXPIRATION_MS="86400000"
+```
+
+Run the application:
 
 ```bash
 mvn spring-boot:run
 ```
+
+**Note:** If you want to run the automated regression script (`docs/scripts/regression_test.ps1`), ensure the application is already running first.
 
 ## How to Run with Docker
 
