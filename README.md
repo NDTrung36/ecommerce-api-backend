@@ -104,8 +104,9 @@ Requirements:
 - Java 17
 - Maven
 - MySQL 8.x
+- Docker (for Mode B and C)
 
-Create database:
+Create database for local MySQL:
 
 ```sql
 CREATE DATABASE ecommerce_db
@@ -113,64 +114,65 @@ CHARACTER SET utf8mb4
 COLLATE utf8mb4_unicode_ci;
 ```
 
-Check `src/main/resources/application.yml`:
+There are 3 modes to run this application:
 
-- host: `localhost`
-- port: `3306`
-- database: `ecommerce_db`
+### Mode A: App local + MySQL local (Port 3306)
 
-Before running the application locally, you must set the required environment variables. 
-If `SPRING_DATASOURCE_PASSWORD` is not set, the app will fail to connect with an `Access denied` error.
+This mode relies on your own installed MySQL service running on port 3306. Maven does not automatically load `.env` files, so you must pass environment variables.
 
-PowerShell example:
+PowerShell:
 
 ```powershell
 $env:SPRING_DATASOURCE_URL="jdbc:mysql://localhost:3306/ecommerce_db?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=Asia/Ho_Chi_Minh&allowPublicKeyRetrieval=true"
 $env:SPRING_DATASOURCE_USERNAME="root"
-$env:SPRING_DATASOURCE_PASSWORD="your_mysql_password"
+$env:SPRING_DATASOURCE_PASSWORD="<YOUR_LOCAL_MYSQL_PASSWORD>"
 $env:JWT_SECRET="local-dev-secret-key-must-be-at-least-32-characters"
 $env:JWT_EXPIRATION_MS="86400000"
-```
 
-Run the application:
-
-```bash
 mvn spring-boot:run
 ```
 
-**Note:** If you want to run the automated regression script (`docs/scripts/regression_test.ps1`), ensure the application is already running first.
+### Mode B: App local + Docker MySQL (Port 3307)
 
-## How to Run with Docker
+This mode uses a Dockerized MySQL database exposed on host port `3307` to avoid conflict with your local MySQL `3306`.
 
-The repository includes a Dockerfile and docker-compose setup.
-
-Local mode keeps using MySQL on port `3306` from `application.yml`.
-
-Docker mode uses a separate MySQL container mapped to host port `3307` to avoid conflicts with the local MySQL instance.
-
-Start only MySQL:
-
+1. Start Docker MySQL:
 ```bash
 docker compose up -d mysql
 ```
 
-Start the full stack:
+2. Run App Locally:
+```powershell
+$env:SPRING_DATASOURCE_URL="jdbc:mysql://localhost:3307/ecommerce_db?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=Asia/Ho_Chi_Minh&allowPublicKeyRetrieval=true"
+$env:SPRING_DATASOURCE_USERNAME="root"
+$env:SPRING_DATASOURCE_PASSWORD="change_me"
+$env:JWT_SECRET="local-dev-secret-key-must-be-at-least-32-characters"
+$env:JWT_EXPIRATION_MS="86400000"
+
+mvn spring-boot:run
+```
+
+### Mode C: Full Docker App + MySQL
+
+This mode containerizes both the Spring Boot app and the database. The app connects to the database via internal Docker network (`mysql:3306`).
 
 ```bash
+docker compose down
 docker compose up -d --build
+docker compose logs -f app
 ```
 
-In Docker mode, the application connects to MySQL by service name:
-
-```text
-jdbc:mysql://mysql:3306/ecommerce_db
-```
-
-The app uses profile `docker` when started through docker-compose.
+> **Note on Ports:** 
+> - Host port `3306` is usually reserved for local MySQL.
+> - Docker MySQL exposes host port `3307` to avoid conflict.
+> - In Full Docker mode, the app connects to `mysql:3306` (container port), not `localhost`.
+> - The `.env` file is used by Docker Compose and is NOT automatically loaded by `mvn spring-boot:run`.
 
 ## Environment Variables
 
-Create a local `.env` file from `.env.example`.
+Create a local `.env` file from `.env.example`. This is primarily used by Docker Compose.
+
+Do NOT commit your real passwords.
 
 Example variables:
 
